@@ -8,6 +8,12 @@ LDFLAGS = -lncurses -lpthread -lm
 # OS Detection
 OS := $(shell uname -s)
 
+# macOS: the system ncurses (NCURSES_MOUSE_VERSION 1) does not define the
+# mouse-wheel buttons, so define them with the ncurses 6 values.
+ifeq ($(OS),Darwin)
+  CFLAGS += -DBUTTON4_PRESSED=0x00080000L -DBUTTON5_PRESSED=0x00200000L
+endif
+
 # Name of the final executable
 TARGET = hdhomerun_tui
 
@@ -43,8 +49,12 @@ LIB_OBJS = $(LIB_SRCS:.c=.o)
 # hdhomerun_tui.c, l1_details.c and tuner.c use only the common tuner
 # interface. Backends: tuner_hdhr.c (the only file that uses libhdhomerun)
 # and tuner_cxd28xx.c (USB tuners on the cxd28xx driver, via /dev/dvb and
-# /dev/alpraw).
-APP_SRCS = hdhomerun_tui.c debug_log.c l1_detail_parser.c l1_details.c tuner.c tuner_hdhr.c tuner_cxd28xx.c
+# /dev/alpraw). The cxd28xx driver is Linux-only, so tuner_cxd28xx.c is
+# built only on Linux; elsewhere tuner.c leaves that backend out.
+APP_SRCS = hdhomerun_tui.c debug_log.c l1_detail_parser.c l1_details.c tuner.c tuner_hdhr.c
+ifeq ($(OS),Linux)
+  APP_SRCS += tuner_cxd28xx.c
+endif
 APP_HDRS = debug_log.h l1_detail_parser.h l1_details.h tuner.h atsc3_tables.h alp_raw.h
 APP_OBJS = $(APP_SRCS:.c=.o)
 
