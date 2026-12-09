@@ -17,9 +17,12 @@
 #include <string.h>
 #include "tuner.h"
 
-// In list order: local tuners first, above the network ones
+// In list order: local tuners first, above the network ones. The cxd28xx
+// backend uses the Linux DVB API, so it is built only on Linux.
 static const struct tuner_backend *const backends[] = {
+#ifdef __linux__
     &tuner_backend_cxd28xx,
+#endif
     &tuner_backend_hdhr,
 };
 #define NUM_BACKENDS (int)(sizeof(backends) / sizeof(backends[0]))
@@ -28,7 +31,11 @@ static const struct tuner_backend *backend_for(enum tuner_kind kind)
 {
     switch (kind) {
     case TUNER_KIND_HDHR: return &tuner_backend_hdhr;
+#ifdef __linux__
     case TUNER_KIND_CXD28XX: return &tuner_backend_cxd28xx;
+#else
+    case TUNER_KIND_CXD28XX: return NULL;
+#endif
     }
     return NULL;
 }
