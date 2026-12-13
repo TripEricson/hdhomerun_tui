@@ -42,10 +42,14 @@ LIB_OBJS = $(LIB_SRCS:.c=.o)
 # Source files for the TUI application
 # hdhomerun_tui.c, l1_details.c and tuner.c use only the common tuner
 # interface. Backends: tuner_hdhr.c (the only file that uses libhdhomerun)
-# and tuner_cxd28xx.c (USB tuners on the cxd28xx driver, via /dev/dvb and
-# /dev/alpraw).
-APP_SRCS = hdhomerun_tui.c debug_log.c l1_detail_parser.c l1_details.c tuner.c tuner_hdhr.c tuner_cxd28xx.c
-APP_HDRS = debug_log.h l1_detail_parser.h l1_details.h tuner.h atsc3_tables.h alp_raw.h
+# tuner_cxd28xx.c (USB tuners on the cxd28xx driver, via /dev/dvb and
+# /dev/alpraw) and tuner_dvb.c (other ATSC 1.0 tuners on standard Linux DVB
+# drivers, with signal levels scaled by usb_tuners.conf via tuner_dvb_conf.c).
+# ts_psi.c reads the PAT and PSIP for both USB backends' ATSC 1.0 programs.
+APP_SRCS = hdhomerun_tui.c debug_log.c l1_detail_parser.c l1_details.c tuner.c tuner_hdhr.c tuner_cxd28xx.c \
+	tuner_dvb.c tuner_dvb_conf.c ts_psi.c
+APP_HDRS = debug_log.h l1_detail_parser.h l1_details.h tuner.h atsc3_tables.h alp_raw.h \
+	tuner_dvb_conf.h tuner_dvb_builtin.h ts_psi.h
 APP_OBJS = $(APP_SRCS:.c=.o)
 
 # Default target

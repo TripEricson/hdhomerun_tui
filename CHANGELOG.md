@@ -1,5 +1,11 @@
 # Changelog
 
+##0.9.3
+
+- USB ATSC 1.0 tuners on standard Linux DVB drivers (Hauppauge HVR-955Q, HVR-850/950, AVerMedia A868 and others), shown as DVB-0, DVB-1…; signal levels scaled per tuner by usb_tuners.conf (AtscInfo's format; ~/.config/hdhr-tuners/usb_tuners.conf for your own entries)
+- USB tuners (HDTV Mate too) now show the TSID and program list on ATSC 1.0, read from the PAT and PSIP
+- HDTV Mate: ATSC 1.0 signal quality on the HDHomeRun's scale (50% at 16 dB, 100% at 32 dB)
+
 ## 0.9.2
 - `-d <id>` option to list only one HDHomeRun, by device ID (Luke Jenkins)
 - `-v` option to write a debug log to hdhomerun_tui.log (Luke Jenkins)
