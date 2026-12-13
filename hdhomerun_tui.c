@@ -77,7 +77,7 @@
 #define MAX_MAPS 20 // Maximum number of channel maps supported
 #define MAX_PROGRAMS 128
 
-static const char* TUI_VERSION = "0.9.1";
+static const char* TUI_VERSION = "0.9.2";
 
 // Each selectable tuner is a struct tuner_info (tuner.h)
 

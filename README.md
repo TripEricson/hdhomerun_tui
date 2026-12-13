@@ -1,10 +1,10 @@
 # HDHomeRun TUI
 
-**Version 0.9.1** · See [CHANGELOG.md](CHANGELOG.md) for what's new.
+**Version 0.9.2** · See [CHANGELOG.md](CHANGELOG.md) for what's new.
 
 A terminal (ncurses) tool for watching and working with HDHomeRun tuners on Linux, written to replace the HDHomeRun GUI, which is no longer supported on Linux. It has the GUI's features plus a few extras, most notably one-key capture of stream samples for ATSC 1.0 and ATSC 3.0.
 
-Version 0.9.1 also supports USB ATSC 3.0 tuners that use the cxd28xx Linux driver, alongside HDHomeRun devices.
+Version 0.9.2 also supports USB ATSC 3.0 tuners that use the cxd28xx Linux driver, alongside HDHomeRun devices.
 
 Written with Google Gemini and Anthropic Claude, prompted by Mark J. Colombo of [RabbitEars.info](https://www.rabbitears.info/).
 
