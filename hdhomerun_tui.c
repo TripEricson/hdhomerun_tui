@@ -49,6 +49,7 @@
 #include <unistd.h>
 #include <getopt.h>
 #include <ctype.h>
+#include <strings.h>
 #include <stdarg.h>
 #include <time.h>
 #include <signal.h>
@@ -77,9 +78,64 @@
 #define MAX_MAPS 20 // Maximum number of channel maps supported
 #define MAX_PROGRAMS 128
 
-static const char* TUI_VERSION = "0.9.3";
+static const char* TUI_VERSION = "0.9.4";
 
 // Each selectable tuner is a struct tuner_info (tuner.h)
+
+/* Standard set per channel with 't' (or "1:34" / "3:34" at the channel
+ * prompt): that channel is tuned as 8vsb: or atsc3: instead of auto:, by the
+ * arrows, seek and the channel prompt too. Kept for this run only, and
+ * cleared when the channel map changes. */
+#define MAX_STD_CHANNEL 160
+enum { STD_AUTO = 0, STD_ATSC1 = 1, STD_ATSC3 = 3 };
+static unsigned char channel_std[MAX_STD_CHANNEL];
+
+static const char *std_prefix(int std)
+{
+    return std == STD_ATSC3 ? "atsc3" : std == STD_ATSC1 ? "8vsb" : "auto";
+}
+
+static const char *std_name(int std)
+{
+    return std == STD_ATSC3 ? "ATSC 3.0" : std == STD_ATSC1 ? "ATSC 1.0" : "Auto";
+}
+
+// "0", "a", "auto" -> Auto; "1", "1.0", "8vsb" -> ATSC 1.0; "3", "3.0",
+// "atsc3" -> ATSC 3.0 (an "atsc" in front is ignored); -1 for anything else
+static int parse_std(const char *s)
+{
+    while (*s == ' ') s++;
+    if (!strncasecmp(s, "atsc", 4) && s[4]) s += 4;
+    switch (tolower((unsigned char)*s)) {
+        case '0': case 'a': return STD_AUTO;
+        case '1': case '8': return STD_ATSC1;
+        case '3':           return STD_ATSC3;
+        default:            return -1;
+    }
+}
+
+// Tunes an RF channel by its standard; if the tuner refuses that (an ATSC
+// 1.0-only tuner asked for 3.0), falls back to auto:
+static int tune_channel_number(struct tuner *t, unsigned int channel)
+{
+    char spec[32];
+    int std = channel < MAX_STD_CHANNEL ? channel_std[channel] : STD_AUTO;
+    snprintf(spec, sizeof(spec), "%s:%u", std_prefix(std), channel);
+    int r = tuner_set_channel(t, spec);
+    if (r <= 0 && std != STD_AUTO) {
+        snprintf(spec, sizeof(spec), "auto:%u", channel);
+        r = tuner_set_channel(t, spec);
+    }
+    return r;
+}
+
+// The RF channel in a status channel string ("auto:34", "atsc3:34:0+1"), or 0
+static unsigned int status_channel_number(const char *channel)
+{
+    const char *p = strchr(channel, ':');
+    p = p ? p + 1 : channel;
+    return isdigit((unsigned char)*p) ? strtoul(p, NULL, 10) : 0;
+}
 
 // A struct to hold the parsed channel list for a tuner
 struct channel_list {
@@ -526,7 +582,8 @@ int show_help_screen(WINDOW *parent_win) {
         "  +/- Keys     : Seek for next/previous active channel.",
         "  v            : View stream in VLC (select program for ATSC 1.0).",
         "  d (ATSC 3.0) : Show detailed PLP information and SNR requirements.",
-        "  c            : Manually tune to a channel/frequency.",
+        "  c            : Manually tune to a channel/frequency (3:34 = 34 as ATSC 3.0).",
+        "  t            : Tune this channel as Auto, ATSC 1.0 or ATSC 3.0.",
         "  m            : Change the tuner's channel map.",
         "  p            : Set the tuned ATSC 3.0 PLPs.",
         "  s (ATSC 1.0) : Save a 30-second transport stream capture.",
@@ -1528,9 +1585,7 @@ int main_loop() {
                         }
                         first_iteration = false;
 
-                        char tune_str[64];
-                        sprintf(tune_str, "auto:%u", new_channel);
-                        tuner_set_channel(tnr, tune_str);
+                        tune_channel_number(tnr, new_channel);
                         status_scroll_offset = 0;
                         
                         wmove(status_win, LINES - 3, 2); wclrtoeol(status_win);
@@ -1608,9 +1663,7 @@ int main_loop() {
                             if (ch == KEY_RIGHT) new_channel = 2; else new_channel = 69;
                         }
                     }
-                    char tune_str[64];
-                    sprintf(tune_str, "auto:%u", new_channel);
-                    tuner_set_channel(tnr, tune_str);
+                    tune_channel_number(tnr, new_channel);
                     status_scroll_offset = 0;
                 }
                 break;
@@ -1652,13 +1705,84 @@ int main_loop() {
                     wgetnstr(status_win, channel_str, sizeof(channel_str) - 1);
                     noecho(); nodelay(stdscr, TRUE);
 
-                    if (strlen(channel_str) > 0) {
+                    char *colon = strchr(channel_str, ':');
+                    if (colon) {
+                        // "3:34", "1:34", "0:34" (or "atsc3:34:0+1", "8vsb:34"):
+                        // tune as that standard and keep it for the channel
+                        *colon = '\0';
+                        int std = parse_std(channel_str);
+                        const char *where = colon + 1;
+                        unsigned int c = isdigit((unsigned char)*where) ? strtoul(where, NULL, 10) : 0;
                         char full_tune_str[100];
-                        sprintf(full_tune_str, "auto:%s", channel_str);
-                        tuner_set_channel(tnr, full_tune_str);
+                        snprintf(full_tune_str, sizeof(full_tune_str), "%s:%s", std_prefix(std), where);
+                        if (std < 0 || c == 0) {
+                            if (persistent_message) free(persistent_message);
+                            persistent_message = strdup("Enter a channel, or 0:, 1: or 3: and a channel (3:34 tunes 34 as ATSC 3.0).");
+                        } else if (tuner_set_channel(tnr, full_tune_str) <= 0) {
+                            char msg[128];
+                            snprintf(msg, sizeof(msg), "This tuner didn't accept %s.", full_tune_str);
+                            if (persistent_message) free(persistent_message);
+                            persistent_message = strdup(msg);
+                        } else {
+                            if (c < MAX_STD_CHANNEL) channel_std[c] = std;
+                            tuner_wait_for_lock(tnr);
+                            status_scroll_offset = 0;
+                        }
+                    } else if (strlen(channel_str) > 0) {
+                        unsigned long c = strtoul(channel_str, NULL, 10);
+                        if (strspn(channel_str, "0123456789") == strlen(channel_str) && c > 0 && c < MAX_STD_CHANNEL) {
+                            tune_channel_number(tnr, c);
+                        } else {
+                            char full_tune_str[100];
+                            sprintf(full_tune_str, "auto:%s", channel_str);
+                            tuner_set_channel(tnr, full_tune_str);
+                        }
                         tuner_wait_for_lock(tnr);
                         status_scroll_offset = 0;
                     }
+                 }
+                 break;
+
+            case 't': // Tune the current channel as Auto, ATSC 1.0 or ATSC 3.0
+                 if (!tnr) break;
+                 {
+                    struct tuner_status current_status;
+                    unsigned int c = 0;
+                    if (tuner_get_status(tnr, &current_status) > 0) c = status_channel_number(current_status.channel);
+                    if (c == 0 || c >= MAX_STD_CHANNEL) {
+                        if (persistent_message) free(persistent_message);
+                        persistent_message = strdup("Tune a channel first: t sets the standard for the current channel.");
+                        break;
+                    }
+
+                    char std_str[12] = {0};
+                    nodelay(stdscr, FALSE); echo();
+                    wmove(status_win, LINES - 2, 2); wclrtoeol(status_win);
+                    mvwprintw(status_win, LINES - 2, 2, "Tune ch %u as 0 = Auto, 1 = ATSC 1.0, 3 = ATSC 3.0 (now %s): ",
+                              c, std_name(channel_std[c]));
+                    wrefresh(status_win);
+                    wgetnstr(status_win, std_str, sizeof(std_str) - 1);
+                    noecho(); nodelay(stdscr, TRUE);
+                    if (std_str[0] == '\0') break;
+
+                    int std = parse_std(std_str);
+                    char spec[32];
+                    if (std < 0) {
+                        if (persistent_message) free(persistent_message);
+                        persistent_message = strdup("Enter 0 (Auto), 1 (ATSC 1.0) or 3 (ATSC 3.0).");
+                        break;
+                    }
+                    snprintf(spec, sizeof(spec), "%s:%u", std_prefix(std), c);
+                    if (tuner_set_channel(tnr, spec) <= 0) {
+                        char msg[128];
+                        snprintf(msg, sizeof(msg), "This tuner didn't accept %s.", spec);
+                        if (persistent_message) free(persistent_message);
+                        persistent_message = strdup(msg);
+                        break;
+                    }
+                    channel_std[c] = std;
+                    tuner_wait_for_lock(tnr);
+                    status_scroll_offset = 0;
                  }
                  break;
 
@@ -1701,7 +1825,7 @@ int main_loop() {
                         wclear(status_win);
                         box(status_win, 0, 0);
 
-                        char current_map[64];
+                        char current_map[64] = "";
                         if (tuner_get_channelmap(tnr, current_map, sizeof(current_map)) > 0) {
                             mvwprintw(status_win, menu_start_y, 2, "Current Map: %s", current_map);
                         }
@@ -1720,6 +1844,8 @@ int main_loop() {
 
                         int choice = atoi(choice_str);
                         if (choice > 0 && choice <= map_count) {
+                            if (strcmp(current_map, map_names[choice - 1]) != 0)
+                                memset(channel_std, 0, sizeof(channel_std));   // the numbers mean other frequencies now
                             tuner_set_channelmap(tnr, map_names[choice - 1]);
                             chan_list.count = 0;
                             status_scroll_offset = 0;

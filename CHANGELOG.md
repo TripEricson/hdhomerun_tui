@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.9.4
+- `t` tunes the current channel as Auto, ATSC 1.0 or ATSC 3.0, for stations that are slow to lock or found as the wrong standard. It's kept per channel (the arrows, seek and the channel prompt use it) until you quit or change the channel map. At the channel prompt, `3:34` or `1:34` does the same in one go.
+
 ##0.9.3
 
 - USB ATSC 1.0 tuners on standard Linux DVB drivers (Hauppauge HVR-955Q, HVR-850/950, AVerMedia A868 and others), shown as DVB-0, DVB-1…; signal levels scaled per tuner by usb_tuners.conf (AtscInfo's format; ~/.config/hdhr-tuners/usb_tuners.conf for your own entries)

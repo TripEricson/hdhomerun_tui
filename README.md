@@ -73,7 +73,8 @@ Captures and detail files are saved in the current directory, with names built f
 | Left / Right | Change channel |
 | PgUp / PgDn | Scroll the status panel |
 | + / - | Seek to the next / previous active channel |
-| 0–9 or c | Tune to a channel or frequency |
+| 0–9 or c | Tune to a channel or frequency; `1:34` or `3:34` tunes 34 as ATSC 1.0 or 3.0 (as t does), `0:34` back to Auto |
+| t | Tune this channel as Auto (0), ATSC 1.0 (1) or ATSC 3.0 (3), skipping the search; kept per channel until you quit or change the channel map |
 | m | Change the tuner's channel map |
 | p | Set the tuned ATSC 3.0 PLPs |
 | v | View the stream in VLC (pick a program); press again to stop |
